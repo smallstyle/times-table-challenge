@@ -91,7 +91,7 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
   var LIMIT = 3000;
   var $ = function(id){ return document.getElementById(id); };
   var target = 5, streak = 0, cur = null, last = '', startAt = 0, raf = 0;
-  var inQ = false, useVoice = false, rec = null, running = false;
+  var inQ = false, useVoice = false, rec = null, recId = 0;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var TOK = [['きゅう','9'],['じゅう','T'],['じゅー','T'],['よん','4'],['しち','7'],['なな','7'],['さん','3'],['ろく','6'],['はち','8'],['いち','1'],['じゅ','T'],['に','2'],['ご','5'],['く','9'],['し','4'],['よ','4'],['一','1'],['二','2'],['三','3'],['四','4'],['五','5'],['六','6'],['七','7'],['八','8'],['九','9'],['十','T'],['〇','0']];
   function parseNums(str){
@@ -113,17 +113,28 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
     return nums;
   }
   function setStat(t){ $('vstat').textContent = t; }
-  function initVoice(){
-    if (!SR) return false;
-    if (rec) return true;
-    rec = new SR();
-    rec.lang = 'ja-JP';
-    rec.continuous = false;
-    rec.interimResults = true;
-    rec.maxAlternatives = 3;
-    rec.onstart = function(){ running = true; if (inQ) setStat('🎤 こえでこたえてね'); };
-    rec.onresult = function(e){
-      if (!inQ) return;
+  function initVoice(){ return !!SR; }
+  function stopRec(){
+    recId++;
+    if (rec){
+      rec.onstart = rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch (x) {}
+      rec = null;
+    }
+  }
+  function startRec(){
+    stopRec();
+    var r, id;
+    try { r = new SR(); } catch (x) { return; }
+    id = ++recId;
+    rec = r;
+    r.lang = 'ja-JP';
+    r.continuous = false;
+    r.interimResults = true;
+    r.maxAlternatives = 3;
+    r.onstart = function(){ if (id === recId && inQ) setStat('🎤 こえでこたえてね'); };
+    r.onresult = function(e){
+      if (id !== recId || !inQ) return;
       var heard = '', hit = false, i, j, t;
       for (i = e.resultIndex; i < e.results.length; i++){
         for (j = 0; j < e.results[i].length; j++){
@@ -132,25 +143,31 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
           if (parseNums(t).indexOf(cur.a * cur.b) >= 0) hit = true;
         }
       }
-      if (hit){ try { rec.abort(); } catch (x) {} reveal(true); }
+      if (hit){ reveal(true); }
       else setStat('きこえた： ' + heard);
     };
-    rec.onerror = function(e){
+    r.onerror = function(e){
+      if (id !== recId) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
         useVoice = false;
         setStat('マイクがつかえないよ。「こたえをみる」をおしてね');
       }
     };
-    rec.onend = function(){ running = false; if (inQ && useVoice) setTimeout(listen, 200); };
-    return true;
+    r.onend = function(){
+      if (id !== recId) return;
+      if (inQ && useVoice){
+        setTimeout(function(){ if (id === recId && inQ && useVoice) startRec(); }, 150);
+      }
+    };
+    try { r.start(); } catch (x) {}
   }
   function listen(){
-    if (!useVoice || !rec || running) return;
-    try { rec.start(); running = true; } catch (x) {}
+    if (!useVoice || !SR) return;
+    startRec();
   }
   function stopVoice(){
     inQ = false;
-    if (rec && running){ try { rec.abort(); } catch (x) {} }
+    stopRec();
   }
 
   function go(id){
@@ -198,6 +215,7 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
   }
   function showResult(ok){
     inQ = false;
+    stopRec();
     cancelAnimationFrame(raf);
     $('qarea').style.display = 'none';
     $('rarea').style.display = '';
