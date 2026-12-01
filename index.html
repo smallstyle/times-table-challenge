@@ -87,7 +87,7 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
   <button class="btn sub" id="back">せっていにもどる</button>
 </section>
 
-<footer id="ver">九九チャレンジ v1.3.0 (2026-12-01)</footer>
+<footer id="ver">九九チャレンジ v1.4.0 (2026-12-01)</footer>
 
 <script>
 (function(){
@@ -116,32 +116,49 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
     return nums;
   }
   function setStat(t){ $('vstat').textContent = t; }
-  var running = false, stale = false, gen = 0;
+  var running = false, wantVoice = false, snap = {len: 0, tail: ''}, base = {idx: -1, tail: ''};
   function initVoice(){
     if (!SR) return false;
     if (rec) return true;
     rec = new SR();
     rec.lang = 'ja-JP';
-    rec.continuous = false;
+    rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 3;
-    rec.onstart = function(){ running = true; if (inQ && !stale) setStat('🎤 こえでこたえてね'); };
+    rec.onstart = function(){
+      running = true;
+      snap = {len: 0, tail: ''};
+      base = {idx: -1, tail: ''};
+      if (inQ) setStat('🎤 こえでこたえてね');
+    };
     rec.onresult = function(e){
-      if (!inQ || stale) return;
-      var heard = '', hit = false, i, j, t;
-      for (i = e.resultIndex; i < e.results.length; i++){
-        for (j = 0; j < e.results[i].length; j++){
-          t = e.results[i][j].transcript;
-          if (j === 0) heard += t;
-          if (parseNums(t).indexOf(cur.a * cur.b) >= 0) hit = true;
+      var R = e.results, n = R.length, i, j, t, heard = '', hit = false, ans;
+      if (inQ){
+        ans = cur.a * cur.b;
+        for (i = Math.max(0, base.idx); i < n; i++){
+          if (i === base.idx){
+            t = R[i][0].transcript;
+            if (t.indexOf(base.tail) === 0){
+              t = t.slice(base.tail.length);
+              if (t){ heard += t; if (parseNums(t).indexOf(ans) >= 0) hit = true; }
+            }
+          } else {
+            for (j = 0; j < R[i].length; j++){
+              t = R[i][j].transcript;
+              if (j === 0) heard += t;
+              if (parseNums(t).indexOf(ans) >= 0) hit = true;
+            }
+          }
         }
       }
-      if (hit){ stopRec(); reveal(true); }
-      else setStat('きこえた： ' + heard);
+      snap = {len: n, tail: n ? R[n - 1][0].transcript : ''};
+      if (!inQ) return;
+      if (hit) reveal(true);
+      else if (heard) setStat('きこえた： ' + heard);
     };
     rec.onerror = function(e){
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
-        useVoice = false;
+        useVoice = false; wantVoice = false;
         setStat('マイクがつかえないよ。「こたえをみる」をおしてね');
       } else if (e.error !== 'no-speech' && e.error !== 'aborted'){
         setStat('エラー： ' + e.error);
@@ -149,9 +166,9 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
     };
     rec.onend = function(){
       running = false;
-      stale = false;
-      if (inQ && useVoice){
-        setTimeout(function(){ if (inQ && useVoice && !running) startRec(); }, 200);
+      if (wantVoice && useVoice){
+        if (inQ) setStat('🎤 マイクをさいかいしています…');
+        setTimeout(function(){ if (wantVoice && useVoice && !running) startRec(); }, 300);
       }
     };
     return true;
@@ -161,27 +178,17 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
     try { rec.start(); running = true; }
     catch (x) { if (x.name !== 'InvalidStateError') setStat('エラー： ' + x.name); }
   }
-  function stopRec(){
-    if (rec && running){ try { rec.stop(); } catch (x) {} }
-  }
+  function stopRec(){}
   function listen(){
     if (!useVoice || !rec) return;
-    if (!running){ startRec(); return; }
-    stale = true;
-    try { rec.stop(); } catch (x) {}
-    var g = ++gen;
-    setTimeout(function(){
-      if (g === gen && inQ && running && stale){
-        rec.onstart = rec.onresult = rec.onerror = rec.onend = null;
-        try { rec.abort(); } catch (x) {}
-        rec = null; running = false; stale = false;
-        if (initVoice()) startRec();
-      }
-    }, 1200);
+    wantVoice = true;
+    base = {idx: snap.len - 1, tail: snap.tail};
+    if (!running) startRec();
   }
   function stopVoice(){
     inQ = false;
-    stopRec();
+    wantVoice = false;
+    if (rec && running){ try { rec.stop(); } catch (x) {} }
   }
 
   function go(id){
@@ -207,7 +214,7 @@ p{margin:6px 0;color:var(--sub);font-size:1.05rem}
   }
   function question(){
     cancelAnimationFrame(raf);
-    cur = pick(); inQ = true; setStat(useVoice ? '🎤 こえでこたえてね' : '');
+    cur = pick(); inQ = true; setStat(useVoice ? (running ? '🎤 こえでこたえてね' : '🎤 マイクをじゅんびちゅう…') : '');
     $('formula').textContent = cur.a + ' × ' + cur.b + ' ＝ ？';
     $('qarea').style.display = '';
     $('rarea').style.display = 'none';
