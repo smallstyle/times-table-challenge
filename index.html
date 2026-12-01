@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>九九チャレンジ</title>
+<style>
+:root{--bg:#fff7e0;--card:#fff;--ink:#3a2e1f;--sub:#8a7a63;--main:#ff7a3d;--main-ink:#fff;--ok:#2fb264;--ng:#e5484d;--bar:#ffd9c2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1a14;--card:#2e2720;--ink:#f6ecdc;--sub:#b3a58f;--main:#ff8a50;--main-ink:#2a1708;--ok:#4cd283;--ng:#ff7075;--bar:#4a3a2c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1f1a14;--card:#2e2720;--ink:#f6ecdc;--sub:#b3a58f;--main:#ff8a50;--main-ink:#2a1708;--ok:#4cd283;--ng:#ff7075;--bar:#4a3a2c;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Yu Gothic","Meiryo",sans-serif;display:flex;justify-content:center;align-items:center;padding:12px}
+.screen{display:none;width:100%;max-width:460px;text-align:center}
+.screen.on{display:block}
+h1{font-size:2rem;margin:0 0 6px}
+p{margin:6px 0;color:var(--sub);font-size:1.05rem}
+.card{background:var(--card);border-radius:28px;padding:24px 16px;margin:16px 0;box-shadow:0 4px 0 rgba(0,0,0,.08)}
+.btn{display:block;width:100%;border:0;border-radius:22px;background:var(--main);color:var(--main-ink);font:inherit;font-size:1.6rem;font-weight:700;padding:18px;margin-top:12px;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.btn.sub{background:var(--card);color:var(--ink);font-size:1.2rem}
+.stepper{display:flex;align-items:center;justify-content:center;gap:16px}
+.stepper button{width:72px;height:72px;border-radius:50%;border:0;background:var(--main);color:var(--main-ink);font-size:2.4rem;font-weight:700;cursor:pointer}
+.stepper output{font-size:4rem;font-weight:800;min-width:2.4ch}
+.top{display:flex;justify-content:space-between;font-size:1.15rem;font-weight:700}
+.prog{height:14px;border-radius:7px;background:var(--bar);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.formula{font-size:4.2rem;font-weight:800;letter-spacing:.02em;line-height:1.1}
+.timer{font-size:3rem;font-weight:800;color:var(--main);margin-top:10px;min-height:1.2em}
+.tbar{height:18px;border-radius:9px;background:var(--bar);overflow:hidden}
+.tbar i{display:block;height:100%;width:100%;background:var(--main)}
+.ans{font-size:3.6rem;font-weight:800;margin-top:8px}
+.ans.ok{color:var(--ok)}.ans.ng{color:var(--ng)}
+.msg{font-size:1.5rem;font-weight:700;min-height:1.4em}
+.big{font-size:5rem}
+.voice{display:flex;align-items:center;justify-content:center;gap:10px;font-size:1.3rem;font-weight:700;margin:6px 0}
+.voice input{width:28px;height:28px;accent-color:var(--main)}
+#vstat{min-height:1.4em;font-size:1.1rem}
+</style>
+</head>
+<body>
+
+<section id="setup" class="screen on">
+  <h1>🌟 九九チャレンジ 🌟</h1>
+  <p>3びょうい内にこたえよう！</p>
+  <div class="card">
+    <p style="color:var(--ink);font-weight:700">なんもん れんぞくで せいこうする？</p>
+    <div class="stepper">
+      <button id="minus" aria-label="へらす">−</button>
+      <output id="num">5</output>
+      <button id="plus" aria-label="ふやす">＋</button>
+    </div>
+    <p>もん</p>
+  </div>
+  <label class="voice"><input type="checkbox" id="voice"> 🎤 こえで こたえる</label>
+  <p>（Safariのマイクをゆるしてね）</p>
+  <button class="btn" id="start">スタート！</button>
+</section>
+
+<section id="play" class="screen">
+  <div class="top"><span>れんぞく</span><span id="count">0 / 5</span></div>
+  <div class="prog"><i id="pbar"></i></div>
+  <div class="card">
+    <div class="formula" id="formula"></div>
+    <div id="qarea">
+      <div class="timer" id="tnum">3</div>
+      <div class="tbar"><i id="tfill"></i></div>
+      <p id="vstat"></p>
+    </div>
+    <div id="rarea" style="display:none">
+      <div class="msg" id="msg"></div>
+      <div class="ans" id="ans"></div>
+    </div>
+  </div>
+  <button class="btn" id="show">こたえをみる</button>
+  <button class="btn" id="next" style="display:none">つぎのもんだい ▶</button>
+</section>
+
+<section id="clear" class="screen">
+  <div class="big">🎉</div>
+  <h1>クリア！すごい！</h1>
+  <p id="clearmsg"></p>
+  <div class="card"><div style="font-size:3rem">🏆⭐🏆</div></div>
+  <button class="btn" id="again">もういちど あそぶ</button>
+  <button class="btn sub" id="back">せっていにもどる</button>
+</section>
+
+<script>
+(function(){
+  var LIMIT = 3000;
+  var $ = function(id){ return document.getElementById(id); };
+  var target = 5, streak = 0, cur = null, last = '', startAt = 0, raf = 0;
+  var inQ = false, useVoice = false, rec = null, running = false;
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var TOK = [['きゅう','9'],['じゅう','T'],['じゅー','T'],['よん','4'],['しち','7'],['なな','7'],['さん','3'],['ろく','6'],['はち','8'],['いち','1'],['じゅ','T'],['に','2'],['ご','5'],['く','9'],['し','4'],['よ','4'],['一','1'],['二','2'],['三','3'],['四','4'],['五','5'],['六','6'],['七','7'],['八','8'],['九','9'],['十','T'],['〇','0']];
+  function parseNums(str){
+    var s = str.normalize('NFKC').replace(/[ァ-ヶ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 96); });
+    var out = '', i = 0, k, hit;
+    while (i < s.length){
+      if (/[0-9]/.test(s[i])){ out += s[i]; i++; continue; }
+      hit = false;
+      for (k = 0; k < TOK.length; k++){
+        if (s.indexOf(TOK[k][0], i) === i){ out += TOK[k][1]; i += TOK[k][0].length; hit = true; break; }
+      }
+      if (!hit){ out += ' '; i++; }
+    }
+    var nums = [], m, re = /([1-9])?T([1-9])?|[0-9]+/g;
+    while ((m = re.exec(out))){
+      if (m[0].indexOf('T') >= 0) nums.push((m[1] ? +m[1] : 1) * 10 + (m[2] ? +m[2] : 0));
+      else nums.push(parseInt(m[0], 10));
+    }
+    return nums;
+  }
+  function setStat(t){ $('vstat').textContent = t; }
+  function initVoice(){
+    if (!SR) return false;
+    if (rec) return true;
+    rec = new SR();
+    rec.lang = 'ja-JP';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 3;
+    rec.onstart = function(){ running = true; if (inQ) setStat('🎤 こえでこたえてね'); };
+    rec.onresult = function(e){
+      if (!inQ) return;
+      var heard = '', hit = false, i, j, t;
+      for (i = e.resultIndex; i < e.results.length; i++){
+        for (j = 0; j < e.results[i].length; j++){
+          t = e.results[i][j].transcript;
+          if (j === 0) heard += t;
+          if (parseNums(t).indexOf(cur.a * cur.b) >= 0) hit = true;
+        }
+      }
+      if (hit){ try { rec.abort(); } catch (x) {} reveal(true); }
+      else setStat('きこえた： ' + heard);
+    };
+    rec.onerror = function(e){
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+        useVoice = false;
+        setStat('マイクがつかえないよ。「こたえをみる」をおしてね');
+      }
+    };
+    rec.onend = function(){ running = false; if (inQ && useVoice) setTimeout(listen, 200); };
+    return true;
+  }
+  function listen(){
+    if (!useVoice || !rec || running) return;
+    try { rec.start(); running = true; } catch (x) {}
+  }
+  function stopVoice(){
+    inQ = false;
+    if (rec && running){ try { rec.abort(); } catch (x) {} }
+  }
+
+  function go(id){
+    ['setup','play','clear'].forEach(function(s){ $(s).classList.toggle('on', s === id); });
+  }
+  function setTarget(n){
+    target = Math.max(1, Math.min(50, n));
+    $('num').textContent = target;
+  }
+  function updateProgress(){
+    $('count').textContent = streak + ' / ' + target;
+    $('pbar').style.width = (streak / target * 100) + '%';
+  }
+  function pick(){
+    var a, b, key;
+    do {
+      a = 1 + Math.floor(Math.random() * 9);
+      b = 1 + Math.floor(Math.random() * 9);
+      key = a + 'x' + b;
+    } while (key === last);
+    last = key;
+    return {a: a, b: b};
+  }
+  function question(){
+    cancelAnimationFrame(raf);
+    cur = pick(); inQ = true; setStat(useVoice ? '🎤 こえでこたえてね' : '');
+    $('formula').textContent = cur.a + ' × ' + cur.b + ' ＝ ？';
+    $('qarea').style.display = '';
+    $('rarea').style.display = 'none';
+    $('show').style.display = '';
+    $('next').style.display = 'none';
+    $('tfill').style.width = '100%';
+    $('tnum').textContent = '3';
+    updateProgress();
+    startAt = performance.now();
+    listen();
+    raf = requestAnimationFrame(tick);
+  }
+  function tick(now){
+    var rem = LIMIT - (now - startAt);
+    if (rem <= 0){ timeout(); return; }
+    $('tfill').style.width = (rem / LIMIT * 100) + '%';
+    $('tnum').textContent = Math.ceil(rem / 1000);
+    raf = requestAnimationFrame(tick);
+  }
+  function showResult(ok){
+    inQ = false;
+    cancelAnimationFrame(raf);
+    $('qarea').style.display = 'none';
+    $('rarea').style.display = '';
+    $('show').style.display = 'none';
+    $('next').style.display = '';
+    var a = $('ans');
+    a.textContent = cur.a * cur.b;
+    a.className = 'ans ' + (ok ? 'ok' : 'ng');
+    $('formula').textContent = cur.a + ' × ' + cur.b + ' ＝ ' + (cur.a * cur.b);
+    updateProgress();
+  }
+  function reveal(byVoice){
+    streak++;
+    var done = streak >= target;
+    $('msg').textContent = done ? '🎉 ぜんぶ せいこう！' : (byVoice ? '🎤 せいかい！いいね！' : '⭕ はやい！いいね！');
+    $('msg').style.color = 'var(--ok)';
+    showResult(true);
+    $('next').textContent = done ? 'クリアがめんへ ▶' : 'つぎのもんだい ▶';
+  }
+  function timeout(){
+    streak = 0;
+    $('msg').textContent = '⏰ じかんぎれ… 0 からやりなおし';
+    $('msg').style.color = 'var(--ng)';
+    showResult(false);
+    $('next').textContent = 'つぎのもんだい ▶';
+  }
+  function finish(){
+    stopVoice();
+    $('clearmsg').textContent = target + 'もん れんぞくで 3びょうい内にこたえられたよ！';
+    go('clear');
+  }
+
+  $('minus').onclick = function(){ setTarget(target - 1); };
+  $('plus').onclick = function(){ setTarget(target + 1); };
+  $('start').onclick = function(){
+    streak = 0; last = '';
+    useVoice = $('voice').checked;
+    if (useVoice && !initVoice()) useVoice = false;
+    go('play'); question();
+    if ($('voice').checked && !SR) setStat('このブラウザは こえにんしきが つかえないよ');
+  };
+  $('show').onclick = function(){ reveal(false); };
+  $('next').onclick = function(){ if (streak >= target) finish(); else question(); };
+  $('again').onclick = function(){ streak = 0; last = ''; go('play'); question(); };
+  $('back').onclick = function(){ stopVoice(); go('setup'); };
+})();
+</script>
+</body>
+</html>
